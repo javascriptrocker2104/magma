@@ -14,34 +14,24 @@ static const uint8_t S[8][16] = {
     {1, 7, 14, 13, 0, 5, 8, 3, 4, 15, 10, 6, 9, 12, 11, 2}
 };
 
-// Предвычисленные таблицы для t_transform: T[k][b] — результат
-// подстановки байта b на позиции k (k = 0..3, от младшего байта к старшему).
-// Строятся один раз при старте программы.
+// Предвычисленные таблицы
 static uint32_t T[4][256];
 
 static void build_tables(void) {
     for (int k = 0; k < 4; k++) {
         for (int b = 0; b < 256; b++) {
-            uint32_t lo = b & 0x0F;          // младший ниббл байта
-            uint32_t hi = (b >> 4) & 0x0F;   // старший ниббл байта
-
-            // Байт k состоит из двух нибблов: S[2k] (младший) и S[2k+1] (старший)
+            uint32_t lo = b & 0x0F;          
+            uint32_t hi = (b >> 4) & 0x0F;  
             uint32_t sub_lo = S[2 * k][lo];
             uint32_t sub_hi = S[2 * k + 1][hi];
-
-            // Собираем результат и ставим его на позицию байта k
             T[k][b] = (sub_lo | (sub_hi << 4)) << (8 * k);
         }
     }
 }
-
-// Сдвиг влево на 11 бит — две машинные операции
 static inline uint32_t rol11(uint32_t x) {
     return (x << 11) | (x >> 21);
 }
 
-// Нелинейное преобразование t через предвычисленные таблицы:
-// вместо цикла по 8 нибблам — 4 обращения к таблицам по 256 элементов.
 static inline uint32_t t_transform(uint32_t x) {
     return T[0][ x        & 0xFF] |
            T[1][(x >>  8) & 0xFF] |
@@ -49,13 +39,10 @@ static inline uint32_t t_transform(uint32_t x) {
            T[3][(x >> 24) & 0xFF];
 }
 
-// Раундовая функция f. Сложение по модулю 2^32 выполняется
-// автоматически для uint32_t, отдельная функция add_mod32 не нужна.
 static inline uint32_t f_function(uint32_t x, uint32_t key) {
     return rol11(t_transform(x + key));
 }
 
-// Генерация раундовых ключей
 static void generate_round_keys(const uint32_t keys[8], uint32_t round_keys[32]) {
     for (int i = 0; i < 24; i++) {
         round_keys[i] = keys[i % 8];
@@ -65,7 +52,6 @@ static void generate_round_keys(const uint32_t keys[8], uint32_t round_keys[32])
     }
 }
 
-// Загрузка 32-битного слова little-endian — сдвиги вместо цикла
 static inline uint32_t load_u32_le(const uint8_t *p) {
     return (uint32_t)p[0]        |
            ((uint32_t)p[1] <<  8) |
@@ -73,7 +59,6 @@ static inline uint32_t load_u32_le(const uint8_t *p) {
            ((uint32_t)p[3] << 24);
 }
 
-// Сохранение 32-битного слова little-endian — сдвиги вместо цикла
 static inline void store_u32_le(uint8_t *p, uint32_t v) {
     p[0] = (uint8_t)( v        & 0xFF);
     p[1] = (uint8_t)((v >>  8) & 0xFF);
@@ -114,8 +99,6 @@ static void magma_decrypt_block(const uint32_t round_keys[32],
     store_u32_le(output, n1);
     store_u32_le(output + 4, n2);
 }
-
-// ==================== Работа с текстом ====================
 
 static size_t pad_and_encrypt(const uint32_t round_keys[32],
                               const uint8_t *plain, size_t plain_len,
@@ -162,10 +145,8 @@ static size_t decrypt_and_unpad(const uint32_t round_keys[32],
     return cipher_len - pad_len;
 }
 
-// ==================== main ====================
-
 int main(void) {
-    build_tables();   // строим таблицы t_transform один раз
+    build_tables(); 
 
     uint32_t keys[8] = {
         0xFFEEDDCC, 0xBBAA9988, 0x77665544, 0x33221100,
