@@ -28,7 +28,7 @@ with precomputed T-tables and ECB mode demonstration.
 %setup -q -c -T
 
 %build
-gcc %optflags -O2 %SOURCE0 -o %name
+gcc %optflags -O3 %SOURCE0 -o %name
 
 %install
 # Создание каталога и установка бинарного файла
